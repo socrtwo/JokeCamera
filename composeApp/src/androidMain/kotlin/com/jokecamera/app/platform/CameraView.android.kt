@@ -45,8 +45,8 @@ actual fun PlatformCameraPreview(
 
     // Set up capture controller
     DisposableEffect(captureController, imageCapture) {
-        captureController.onCaptureRequested = {
-            val capture = imageCapture ?: return@onCaptureRequested
+        captureController.onCaptureRequested = onCapture@{
+            val capture = imageCapture ?: return@onCapture
 
             mediaSound.play(MediaActionSound.SHUTTER_CLICK)
 
@@ -122,7 +122,7 @@ actual fun PlatformCameraPreview(
                 val cameraProvider = cameraProviderFuture.get()
 
                 val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = previewView.surfaceProvider
+                    it.setSurfaceProvider(previewView.surfaceProvider)
                 }
 
                 val capture = ImageCapture.Builder()

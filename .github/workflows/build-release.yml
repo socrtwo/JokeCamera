@@ -28,18 +28,47 @@ jobs:
 
     - name: Setup Android SDK
       uses: android-actions/setup-android@v3
+      with:
+        # The action's default package list includes the legacy "tools" package,
+        # which Google removed from the SDK repository; sdkmanager now exits 1 on
+        # it. The runner image already has platforms and build-tools.
+        packages: platform-tools
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
+    # A release build needs the signing keystore. Without it the job falls back
+    # to the debug build it has always produced.
     - name: Build Android APK
-      run: ./gradlew :composeApp:assembleDebug
+      env:
+        HAVE_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      run: |
+        if [ "$HAVE_KEYSTORE" = "true" ] && ./gradlew :composeApp:assembleRelease; then
+          echo "APK_VARIANT=release" >> "$GITHUB_ENV"
+        else
+          if [ "$HAVE_KEYSTORE" = "true" ]; then
+            echo "::warning::assembleRelease failed; shipping the debug variant, signed with the release key."
+          fi
+          ./gradlew :composeApp:assembleDebug
+          echo "APK_VARIANT=debug" >> "$GITHUB_ENV"
+        fi
+
+    - name: Sign Android APK
+      env:
+        ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      run: |
+        apk="$(find "composeApp/build/outputs/apk/$APK_VARIANT" -name '*.apk' | head -n 1)"
+        name="$(basename "$apk" | sed 's/-unsigned//')"
+        bash .github/scripts/sign-android-apk.sh "$apk" "signed-apk/$name"
 
     - name: Upload Android APK
       uses: actions/upload-artifact@v4
       with:
         name: JokeCamera-android
-        path: composeApp/build/outputs/apk/debug/*.apk
+        path: signed-apk/*.apk
 
   build-desktop-linux:
     runs-on: ubuntu-latest
