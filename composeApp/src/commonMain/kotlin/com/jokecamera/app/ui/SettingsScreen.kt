@@ -16,6 +16,8 @@ import com.jokecamera.app.model.DetectionMode
 import com.jokecamera.app.model.JokeType
 import com.jokecamera.app.platform.SettingsStore
 import com.jokecamera.app.platform.supportsFaceDetection
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 @Composable
 fun SettingsScreen(
@@ -179,7 +181,8 @@ fun SettingsScreen(
                         value = timerDelay,
                         valueRange = AppSettings.MIN_TIMER_DELAY..AppSettings.MAX_TIMER_DELAY,
                         steps = 19,
-                        format = "%.1f seconds",
+                        decimals = 1,
+                        unit = "seconds",
                         onValueChange = {
                             timerDelay = it
                             settingsStore.putFloat(AppSettings.KEY_TIMER_DELAY, it)
@@ -220,7 +223,8 @@ fun SettingsScreen(
                 value = punchlineDelay,
                 valueRange = AppSettings.MIN_PUNCHLINE_DELAY..AppSettings.MAX_PUNCHLINE_DELAY,
                 steps = 200,
-                format = "%.2f seconds",
+                decimals = 2,
+                unit = "seconds",
                 onValueChange = {
                     punchlineDelay = it
                     settingsStore.putFloat(AppSettings.KEY_PUNCHLINE_DELAY, it)
@@ -232,7 +236,8 @@ fun SettingsScreen(
                 value = nextJokeWait,
                 valueRange = AppSettings.MIN_NEXT_JOKE_WAIT..AppSettings.MAX_NEXT_JOKE_WAIT,
                 steps = 19,
-                format = "%.1f seconds",
+                decimals = 1,
+                unit = "seconds",
                 onValueChange = {
                     nextJokeWait = it
                     settingsStore.putFloat(AppSettings.KEY_NEXT_JOKE_WAIT, it)
@@ -334,7 +339,8 @@ private fun SettingSlider(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
-    format: String,
+    decimals: Int,
+    unit: String,
     onValueChange: (Float) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -343,7 +349,7 @@ private fun SettingSlider(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(format.format(value), style = MaterialTheme.typography.bodyMedium)
+            Text("${formatFixed(value, decimals)} $unit", style = MaterialTheme.typography.bodyMedium)
         }
         Slider(
             value = value,
@@ -352,6 +358,22 @@ private fun SettingSlider(
             steps = steps
         )
     }
+}
+
+/**
+ * [value] as fixed-point text with [decimals] digits after the point, with
+ * ties rounded up: 1.25f with one decimal is "1.3". Shared code cannot use
+ * String.format, which exists only on the JVM.
+ */
+private fun formatFixed(value: Float, decimals: Int): String {
+    var scale = 1L
+    repeat(decimals) { scale *= 10 }
+    val scaled = (value.toDouble() * scale).roundToLong()
+    val sign = if (scaled < 0) "-" else ""
+    val whole = abs(scaled) / scale
+    if (decimals <= 0) return "$sign$whole"
+    val fraction = (abs(scaled) % scale).toString().padStart(decimals, '0')
+    return "$sign$whole.$fraction"
 }
 
 @Composable
