@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher icon background (mipmap-anydpi-v26). Same value as colorPrimary in themes.xml. -->
+    <color name="primary">#1976D2</color>
+</resources>
